@@ -1,0 +1,53 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Test Cinéma</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#000;color:#fff;font:16px -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 16px calc(90px + env(safe-area-inset-bottom))}
+input,button{font:inherit;box-sizing:border-box;width:100%;padding:12px;margin:6px 0;border-radius:10px;border:0;background:#1c1c1e;color:#fff}
+button:active{transform:scale(.97);opacity:.7}
+li{margin:6px 0}
+nav{position:fixed;left:0;right:0;bottom:0;padding:16px 0 calc(16px + env(safe-area-inset-bottom));background:#1c1c1e;text-align:center}
+</style></head><body>
+<input placeholder="Champ du haut (teste le clavier)">
+<ul>
+<li>Installée : <b id="inst">…</b></li>
+<li>Hors ligne prêt : <b id="off">…</b></li>
+<li>Stockage persistant : <b id="pers">…</b></li>
+<li>Lignes en base SQLite : <b id="count">…</b></li>
+</ul>
+<button id="add">Ajouter une ligne</button>
+<button id="share">Exporter (feuille de partage)</button>
+<p id="msg"></p>
+<div style="height:40vh"></div>
+<input placeholder="Champ du bas">
+<nav>Barre fixe du bas</nav>
+<script type="module">
+const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t;
+$('inst').textContent=matchMedia('(display-mode: standalone)').matches||navigator.standalone?'oui':'non';
+let rows=[];
+const worker=new Worker('worker.js',{type:'module'});
+worker.onmessage=({data})=>{
+  if(data.error){say('Erreur base : '+data.error);return}
+  rows=data.rows;$('count').textContent=rows.length;
+};
+worker.onerror=()=>say('Erreur : la base n’a pas démarré');
+worker.postMessage('list');
+$('add').onclick=()=>worker.postMessage('add');
+$('share').onclick=async()=>{
+  const file=new File([rows.map(r=>r.join(';')).join('\n')],'test-cinema.txt',{type:'text/plain'});
+  try{
+    if(navigator.canShare?.({files:[file]})) await navigator.share({files:[file]});
+    else say('Partage de fichier indisponible ici');
+  }catch(e){say('Partage : '+e.name)}
+};
+(async()=>{
+  const p=await navigator.storage?.persisted?.()||await navigator.storage?.persist?.();
+  $('pers').textContent=p?'oui':'non';
+  try{await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;$('off').textContent='oui'}
+  catch{$('off').textContent='non'}
+})();
+</script></body></html>
